@@ -66,6 +66,7 @@ export default function App() {
         <Route element={<StaffLayout />}>
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/complaints" element={<AdminComplaints />} />
+          <Route path="/admin/complaints/:id" element={<OfficerComplaintDetail />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/departments" element={<AdminDepartments />} />
         </Route>
