@@ -209,6 +209,13 @@ router.get('/nearby', authenticate, validate(nearbyQuerySchema, 'query'), async 
     if (severity) filter['classification.severity'] = severity;
     if (days) filter.createdAt = { $gte: new Date(Date.now() - days * 86400000) };
 
+    const countFilter = { ...filter };
+    countFilter.location = {
+      $geoWithin: {
+        $centerSphere: [[lng, lat], radius / 6378137],
+      },
+    };
+
     const [items, total] = await Promise.all([
       Complaint.find(filter)
         .populate('reporter', 'name')
@@ -216,7 +223,7 @@ router.get('/nearby', authenticate, validate(nearbyQuerySchema, 'query'), async 
         .skip(skip)
         .limit(limit)
         .lean(),
-      Complaint.countDocuments(filter),
+      Complaint.countDocuments(countFilter),
     ]);
 
     // Compute distances

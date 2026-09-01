@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 /* Tailwind layers plus the single import of Leaflet's stylesheet. */
+import 'leaflet/dist/leaflet.css';
 import './index.css';
 
 import App from './App';
