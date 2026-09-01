@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CivicConnect">
+  <rect width="64" height="64" rx="14" fill="#0B5C54"/>
+  <g fill="#E39A1E">
+    <circle cx="32" cy="16" r="3.4"/>
+    <circle cx="18" cy="32" r="3.4"/>
+    <circle cx="46" cy="32" r="3.4"/>
+    <circle cx="32" cy="48" r="3.4"/>
+  </g>
+  <path d="M32 20.5C27.9 24.6 24.6 27.9 20.5 32c4.1 4.1 7.4 7.4 11.5 11.5 4.1-4.1 7.4-7.4 11.5-11.5-4.1-4.1-7.4-7.4-11.5-11.5z"
+        fill="none" stroke="#EFF2F0" stroke-width="3.2" stroke-linejoin="round"/>
+</svg>

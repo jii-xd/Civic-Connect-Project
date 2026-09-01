@@ -1,0 +1,30 @@
+{
+  "name": "civicconnect-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered crowdsourced civic issue reporting and resolution platform for Chennai. 100% open-source stack.",
+  "license": "MIT",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build": "npm --workspace frontend run build",
+    "seed": "npm --workspace backend run seed",
+    "seed:reset": "npm --workspace backend run seed:reset",
+    "test": "npm --workspace backend test",
+    "lint": "npm --workspace backend run lint && npm --workspace frontend run lint",
+    "infra:min": "docker compose up -d mongo",
+    "infra:full": "docker compose --profile full up -d",
+    "infra:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

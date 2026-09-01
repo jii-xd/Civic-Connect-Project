@@ -1,0 +1,150 @@
+# ============================================================
+# CivicConnect AI — docker-compose
+# Every image here is free and open-source. No accounts, no API keys.
+#
+# Profiles let you start only what your hardware can handle:
+#   docker compose up -d mongo                       # bare minimum
+#   docker compose --profile queue up -d              # + redis (durable queue)
+#   docker compose --profile storage up -d            # + minio
+#   docker compose --profile ml up -d                 # + python ml service
+#   docker compose --profile vector up -d             # + qdrant
+#   docker compose --profile full up -d               # everything
+# ============================================================
+services:
+  # ---------------- MongoDB (system of record) ----------------
+  mongo:
+    image: mongo:7
+    container_name: cc-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- Redis/Valkey (queue + pubsub + cache) ----------------
+  redis:
+    image: valkey/valkey:8-alpine
+    container_name: cc-redis
+    restart: unless-stopped
+    profiles: ["queue", "full"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- MinIO (S3-compatible object storage) ----------------
+  minio:
+    image: minio/minio:latest
+    container_name: cc-minio
+    restart: unless-stopped
+    profiles: ["storage", "full"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ---------------- Qdrant (vector database) ----------------
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: cc-qdrant
+    restart: unless-stopped
+    profiles: ["vector", "full"]
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+  # ---------------- ML service (open-source models) ----------------
+  # First start downloads models (~1-2GB) into the hf-cache volume.
+  ml-service:
+    build: ./ml-services
+    container_name: cc-ml
+    restart: unless-stopped
+    profiles: ["ml", "full"]
+    ports:
+      - "8000:8000"
+    environment:
+      EMBED_MODEL: sentence-transformers/all-MiniLM-L6-v2
+      RERANK_MODEL: cross-encoder/ms-marco-MiniLM-L-6-v2
+      CLIP_MODEL: ViT-B-32
+      CLIP_PRETRAINED: laion2b_s34b_b79k
+      WHISPER_MODEL: base
+      ZEROSHOT_MODEL: typeform/distilbert-base-uncased-mnli
+      # Preload at boot (slower start, faster first request). Comma-separated:
+      # embed,rerank,image,transcribe,classify   — empty = fully lazy
+      PRELOAD: embed,rerank
+      HF_HOME: /cache/hf
+      OMP_NUM_THREADS: "4"
+    volumes:
+      - hf-cache:/cache/hf
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  # ---------------- Backend (API + sockets + worker) ----------------
+  backend:
+    build: ./backend
+    container_name: cc-backend
+    restart: unless-stopped
+    profiles: ["app", "full"]
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/civicconnect
+      REDIS_URL: redis://redis:6379
+      ML_SERVICE_URL: http://ml-service:8000
+      QDRANT_URL: http://qdrant:6333
+      MINIO_ENDPOINT: minio
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+
+  # ---------------- Frontend (nginx-served static build) ----------------
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
+    container_name: cc-frontend
+    restart: unless-stopped
+    profiles: ["app", "full"]
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo-data:
+  redis-data:
+  minio-data:
+  qdrant-data:
+  hf-cache:
+  uploads:

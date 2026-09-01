@@ -1,0 +1,43 @@
+# Keep the build context tiny - model caches and venvs must never be copied in.
+.git
+.gitignore
+.dockerignore
+README.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# Model / HF caches (downloaded at runtime into HF_HOME instead)
+cache/
+.cache/
+hf-cache/
+models/
+*.bin
+*.safetensors
+*.onnx
+*.pt
+*.ckpt
+
+# Local env + scratch
+.env
+.env.*
+*.log
+tmp/
+uploads/
+samples/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

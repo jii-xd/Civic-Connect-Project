@@ -1,0 +1,44 @@
+# ============================================================
+# CivicConnect AI - ML service dependencies
+# Everything here is free / open-source. CPU-only wheels.
+#
+#   pip install -r requirements.txt
+#
+# The --extra-index-url plus the explicit "+cpu" local version pins torch to the
+# slim CPU build (~200MB) instead of the default PyPI wheel that bundles CUDA
+# (~2.5GB). On macOS the stock wheel is already CPU-only, hence the marker split.
+# ============================================================
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# ---------- web framework ----------
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-multipart==0.0.20
+
+# ---------- numerics ----------
+# Pinned <2.0: several ML wheels below still ship numpy-1.x ABI builds.
+numpy==1.26.4
+
+# ---------- torch (CPU) ----------
+torch==2.5.1+cpu ; sys_platform == "linux"
+torch==2.5.1+cpu ; sys_platform == "win32"
+torch==2.5.1 ; sys_platform == "darwin"
+
+# ---------- text: embeddings + reranking + zero-shot ----------
+sentence-transformers==3.3.1
+transformers==4.46.3
+
+# ---------- image: CLIP + OpenCV preprocessing ----------
+open_clip_torch==2.29.0
+opencv-python-headless==4.10.0.84
+pillow==11.0.0
+
+# ---------- audio: speech-to-text ----------
+# Pulls ctranslate2 (int8 CPU inference) and av (decoding).
+faster-whisper==1.1.0
+
+# ---------- http clients ----------
+requests==2.32.3
+httpx==0.27.2
