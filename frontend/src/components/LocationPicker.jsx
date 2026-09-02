@@ -7,7 +7,7 @@ import { CHENNAI_CENTER, TILE_ATTRIBUTION, TILE_URL } from '../utils/constants';
 import { pickerIcon } from '../utils/leaflet';
 import { formatCoord } from '../utils/format';
 import useGeolocation, { GEO_STATE } from '../hooks/useGeolocation';
-import { reverseGeocode } from '../utils/geocode';
+import { forwardGeocode, reverseGeocode } from '../utils/geocode';
 
 function ClickToMove({ onPick }) {
   useMapEvents({
@@ -67,6 +67,14 @@ export default function LocationPicker({
   const geo = useGeolocation({ immediate: false });
   const [address, setAddress] = useState(value?.address || '');
   const [geocodeState, setGeocodeState] = useState('idle');
+  const [searchAddress, setSearchAddress] = useState('');
+  const [searchLandmark, setSearchLandmark] = useState('');
+  const [searchArea, setSearchArea] = useState('');
+  const [searchPincode, setSearchPincode] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  
   const debounce = useRef(null);
   const abort = useRef(null);
   const onChangeRef = useRef(onChange);
@@ -120,17 +128,76 @@ export default function LocationPicker({
   useEffect(() => () => abort.current?.abort(), []);
 
   const move = useCallback(
-    (latitude, longitude) => {
+    (latitude, longitude, label = '') => {
       onChangeRef.current?.({
         latitude: Number(latitude.toFixed(6)),
         longitude: Number(longitude.toFixed(6)),
-        address: '',
+        address: label,
       });
-      setAddress('');
-      setGeocodeState('idle');
+      setAddress(label);
+      setGeocodeState(label ? 'done' : 'idle');
     },
     [],
   );
+
+  const handleSearch = async () => {
+    if (!searchAddress.trim()) {
+      setSearchError('Address / Street is required');
+      return;
+    }
+    
+    setSearchError('');
+    setIsSearching(true);
+    setSearchResults([]);
+
+    const buildQuery = (excludeLandmark = false, excludeAddress = false) => {
+      const parts = [
+        !excludeAddress ? searchAddress.trim() : '',
+        !excludeLandmark ? searchLandmark.trim() : '',
+        searchArea.trim(),
+        searchPincode.trim(),
+        'Chennai',
+        'Tamil Nadu',
+        'India',
+      ].filter(Boolean);
+      return parts.join(', ');
+    };
+
+    // Fallback strategy to handle Nominatim's strict matching
+    const queries = [
+      buildQuery(false, false), // 1. Full query
+      buildQuery(true, false),  // 2. Without landmark (often conversational)
+      buildQuery(true, true),   // 3. Without street address (just area/city)
+    ];
+
+    try {
+      let results = [];
+      // Try queries in order until we get a result
+      for (const query of queries) {
+        if (!query.replace(/Chennai, Tamil Nadu, India/g, '').trim()) continue; // Skip if only city is left
+        
+        results = await forwardGeocode(query);
+        if (results.length > 0) break;
+      }
+
+      if (results.length === 0) {
+        setSearchError('No location found. Try adjusting the fields or dropping the pin manually.');
+      } else if (results.length === 1) {
+        move(results[0].latitude, results[0].longitude, results[0].address);
+      } else {
+        setSearchResults(results);
+      }
+    } catch (err) {
+      setSearchError('Geocoding service unavailable. Please drop the pin manually.');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectResult = (result) => {
+    move(result.latitude, result.longitude, result.address);
+    setSearchResults([]);
+  };
 
   /* -------------------------------------------------- device location button */
   useEffect(() => {
@@ -150,7 +217,93 @@ export default function LocationPicker({
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
+      {/* ---------------------------------------------------- search form */}
+      <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+        <h3 className="mb-3 font-display text-[0.95rem] font-semibold text-ink">Search Location</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="cc-search-address" className="mb-1 block text-micro font-medium text-stone-600">Address / Street *</label>
+            <input
+              id="cc-search-address"
+              type="text"
+              value={searchAddress}
+              onChange={(e) => setSearchAddress(e.target.value)}
+              placeholder="e.g. 1st Main Road"
+              className="field"
+            />
+          </div>
+          <div>
+            <label htmlFor="cc-search-landmark" className="mb-1 block text-micro font-medium text-stone-600">Landmark (Optional)</label>
+            <input
+              id="cc-search-landmark"
+              type="text"
+              value={searchLandmark}
+              onChange={(e) => setSearchLandmark(e.target.value)}
+              placeholder="e.g. Near Park"
+              className="field"
+            />
+          </div>
+          <div>
+            <label htmlFor="cc-search-area" className="mb-1 block text-micro font-medium text-stone-600">Area / Locality (Optional)</label>
+            <input
+              id="cc-search-area"
+              type="text"
+              value={searchArea}
+              onChange={(e) => setSearchArea(e.target.value)}
+              placeholder="e.g. Nanganallur, T. Nagar"
+              className="field"
+            />
+          </div>
+          <div>
+            <label htmlFor="cc-search-pincode" className="mb-1 block text-micro font-medium text-stone-600">Pincode (Optional)</label>
+            <input
+              id="cc-search-pincode"
+              type="text"
+              value={searchPincode}
+              onChange={(e) => setSearchPincode(e.target.value)}
+              placeholder="e.g. 600061"
+              className="field"
+            />
+          </div>
+        </div>
+        
+        <div className="mt-3 flex items-center justify-between">
+          <p className="text-micro text-stone-500">City: Chennai, Tamil Nadu, India (Default)</p>
+          <button
+            type="button"
+            onClick={handleSearch}
+            disabled={isSearching}
+            className="btn btn-accent btn-sm"
+          >
+            {isSearching ? 'Searching...' : 'Find Location'}
+          </button>
+        </div>
+
+        {searchError && (
+          <p className="mt-2 text-micro font-semibold text-status-failed">{searchError}</p>
+        )}
+
+        {searchResults.length > 0 && (
+          <div className="mt-3 rounded-xl border border-stone-200 bg-white shadow-sm">
+            <p className="px-3 py-2 text-micro font-semibold text-stone-500 border-b border-stone-100">Multiple results found. Select one:</p>
+            <ul className="max-h-48 overflow-y-auto divide-y divide-stone-100">
+              {searchResults.map((result, idx) => (
+                <li key={idx}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectResult(result)}
+                    className="w-full text-left px-3 py-2 text-[0.85rem] transition hover:bg-stone-50 text-ink"
+                  >
+                    {result.address}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
       <div
         className={cn(
           'relative overflow-hidden rounded-2xl bg-stone-200',

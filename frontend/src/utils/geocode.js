@@ -85,3 +85,40 @@ function sleep(ms, signal) {
     }
   });
 }
+
+/**
+ * @param {string} query Address string
+ * @returns {Promise<Array<{ latitude: number, longitude: number, address: string, raw: object }>>}
+ */
+export async function forwardGeocode(query, { signal } = {}) {
+  if (!query || typeof query !== 'string' || !query.trim()) return [];
+
+  const key = `fwd:${query.trim().toLowerCase()}`;
+  if (cache.has(key)) return cache.get(key);
+
+  const wait = Math.max(0, MIN_GAP_MS - (Date.now() - lastCallAt));
+  if (wait > 0) await sleep(wait, signal);
+  if (signal?.aborted) return [];
+  lastCallAt = Date.now();
+
+  const url = `${BASE}/search?format=jsonv2&q=${encodeURIComponent(query)}&addressdetails=1&limit=5`;
+
+  const response = await fetch(url, {
+    signal,
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`Nominatim responded ${response.status}`);
+  const body = await response.json();
+  
+  if (!Array.isArray(body)) return [];
+
+  const results = body.map((item) => ({
+    latitude: Number(item.lat),
+    longitude: Number(item.lon),
+    address: buildLabel(item),
+    raw: item,
+  }));
+
+  remember(key, results);
+  return results;
+}
