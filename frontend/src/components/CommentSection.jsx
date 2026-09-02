@@ -210,8 +210,12 @@ export default function CommentSection({
       const payload = await postComment(complaintId, body);
       const created = payload?.comment || payload;
       const id = created?.id ?? created?._id;
-      if (id) seenIds.current.add(String(id));
-      if (created) setItems((current) => [created, ...current]);
+      if (id && !seenIds.current.has(String(id))) {
+        seenIds.current.add(String(id));
+        if (created) setItems((current) => [created, ...current]);
+      } else if (!id) {
+        if (created) setItems((current) => [created, ...current]);
+      }
       setText('');
     } catch (caught) {
       toast.error(caught?.message || 'That comment did not post. Try again.');

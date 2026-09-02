@@ -22,15 +22,14 @@ router.post('/:id/upvote', authenticate, async (req, res) => {
     }
 
     // Upsert — if already upvoted, do nothing.
-    await Upvote.updateOne(
-      { complaint: complaint._id, user: req.user._id },
-      { $setOnInsert: { complaint: complaint._id, user: req.user._id } },
-      { upsert: true },
-    );
+    try {
+      await Upvote.create({ complaint: complaint._id, user: req.user._id });
+    } catch (err) {
+      if (err.code !== 11000) throw err; // Ignore duplicate key
+    }
 
     const supportCount = await Upvote.countDocuments({ complaint: complaint._id });
-    complaint.supportCount = supportCount;
-    await complaint.save();
+    await Complaint.updateOne({ _id: complaint._id }, { $set: { supportCount } });
 
     // Emit to room
     const io = req.app.get('io');
@@ -60,8 +59,7 @@ router.delete('/:id/upvote', authenticate, async (req, res) => {
     await Upvote.deleteOne({ complaint: complaint._id, user: req.user._id });
 
     const supportCount = await Upvote.countDocuments({ complaint: complaint._id });
-    complaint.supportCount = supportCount;
-    await complaint.save();
+    await Complaint.updateOne({ _id: complaint._id }, { $set: { supportCount } });
 
     const io = req.app.get('io');
     if (io) {
@@ -125,8 +123,10 @@ router.post('/:id/comments', authenticate, validate(commentSchema), async (req, 
       text: req.body.text.trim(),
     });
 
-    complaint.commentCount = (complaint.commentCount || 0) + 1;
-    await complaint.save();
+    await Complaint.updateOne(
+      { _id: complaint._id },
+      { $inc: { commentCount: 1 } }
+    );
 
     const populated = await Comment.findById(comment._id).populate('user', 'name role').lean();
     populated.id = populated._id;
