@@ -173,7 +173,7 @@ export default function OfficerComplaintDetail() {
           {data.statusHistory?.length > 0 && (
             <section className="rounded-xl border border-stone-200 bg-white p-6">
               <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-stone-500">Timeline</h2>
-              <ComplaintTimeline entries={data.statusHistory} />
+              <ComplaintTimeline history={data.statusHistory} complaintId={complaint.id || complaint._id} />
             </section>
           )}
 

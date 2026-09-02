@@ -24,12 +24,12 @@ function entryKey(entry, index) {
 
 function normalise(raw) {
   if (!raw) return null;
-  const status = raw.status || raw.to || raw.newStatus;
+  const status = raw.status || raw.toStatus || raw.to || raw.newStatus;
   if (!status) return null;
   return {
     id: raw.id ?? raw._id ?? null,
     status,
-    from: raw.from || raw.previousStatus || raw.oldStatus || null,
+    from: raw.fromStatus || raw.from || raw.previousStatus || raw.oldStatus || null,
     remark: raw.remark || raw.note || raw.comment || '',
     at: raw.at || raw.createdAt || raw.changedAt || raw.updatedAt || null,
     actor: raw.changedBy || raw.by || raw.officer || raw.user || null,
