@@ -57,7 +57,7 @@ export default function AdminDashboard() {
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <LoadingState message="Loading analytics…" />;
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState error={error} onRetry={load} />;
   if (!data) return null;
 
   const {

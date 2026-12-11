@@ -61,7 +61,7 @@ export default function OfficerMap() {
     if (id) navigate(`/officer/complaints/${id}`);
   };
 
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState error={error} onRetry={load} />;
 
   return (
     <div className="space-y-4">

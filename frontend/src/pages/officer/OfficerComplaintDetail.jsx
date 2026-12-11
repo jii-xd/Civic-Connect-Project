@@ -88,7 +88,7 @@ export default function OfficerComplaintDetail() {
   };
 
   if (loading) return <LoadingState message="Loading complaint…" />;
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState error={error} onRetry={load} />;
   if (!data) return <ErrorState message="Complaint not found" />;
 
   const complaint = data.complaint || data;

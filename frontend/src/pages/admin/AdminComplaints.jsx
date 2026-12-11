@@ -5,7 +5,7 @@ import FilterPanel from '../../components/FilterPanel';
 import LoadingState from '../../components/LoadingState';
 import ErrorState from '../../components/ErrorState';
 import EmptyState from '../../components/EmptyState';
-import { usePagination } from '../../hooks/usePagination';
+import { usePagePagination } from '../../hooks/usePagePagination';
 import {
   STATUS_LIST,
   SEVERITY_LIST,
@@ -27,7 +27,7 @@ export default function AdminComplaints() {
     sort: '-createdAt',
   });
 
-  const pagination = usePagination();
+  const pagination = usePagePagination();
 
   // Load departments once for filter dropdown
   useEffect(() => {
@@ -103,7 +103,7 @@ export default function AdminComplaints() {
       {loading ? (
         <LoadingState message="Loading complaints…" />
       ) : error ? (
-        <ErrorState message={error} onRetry={load} />
+        <ErrorState error={error} onRetry={load} />
       ) : items.length === 0 ? (
         <EmptyState icon="inbox" title="No complaints found" />
       ) : (

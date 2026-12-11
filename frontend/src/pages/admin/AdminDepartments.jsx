@@ -112,7 +112,7 @@ export default function AdminDepartments() {
       {loading ? (
         <LoadingState message="Loading departments…" />
       ) : error ? (
-        <ErrorState message={error} onRetry={load} />
+        <ErrorState error={error} onRetry={load} />
       ) : departments.length === 0 ? (
         <EmptyState icon="building" title="No departments yet" subtitle="Create your first department." />
       ) : (

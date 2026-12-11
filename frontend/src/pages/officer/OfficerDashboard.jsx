@@ -32,7 +32,7 @@ export default function OfficerDashboard() {
   useEffect(() => { load(); }, [load]);
 
   if (loading) return <LoadingState message="Loading dashboard…" />;
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState error={error} onRetry={load} />;
   if (!data) return <EmptyState icon="chart" title="No data" />;
 
   const { counts, recent } = data;

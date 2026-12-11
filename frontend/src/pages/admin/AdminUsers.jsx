@@ -5,7 +5,7 @@ import ErrorState from '../../components/ErrorState';
 import EmptyState from '../../components/EmptyState';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { useToast } from '../../contexts/ToastContext';
-import { usePagination } from '../../hooks/usePagination';
+import { usePagePagination } from '../../hooks/usePagePagination';
 import { ROLE_LIST } from '../../utils/constants';
 import { relativeTime } from '../../utils/format';
 
@@ -25,7 +25,7 @@ export default function AdminUsers() {
   const [editUser, setEditUser] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const pagination = usePagination();
+  const pagination = usePagePagination();
 
   useEffect(() => {
     adminApi.listDepartments?.()
@@ -94,7 +94,7 @@ export default function AdminUsers() {
       {loading ? (
         <LoadingState message="Loading users…" />
       ) : error ? (
-        <ErrorState message={error} onRetry={load} />
+        <ErrorState error={error} onRetry={load} />
       ) : users.length === 0 ? (
         <EmptyState icon="users" title="No users found" />
       ) : (

@@ -19,7 +19,7 @@ python-multipart==0.0.20
 
 # ---------- numerics ----------
 # Pinned <2.0: several ML wheels below still ship numpy-1.x ABI builds.
-numpy==1.26.4
+numpy<2.0
 
 # ---------- torch (CPU) ----------
 torch==2.5.1+cpu ; sys_platform == "linux"
