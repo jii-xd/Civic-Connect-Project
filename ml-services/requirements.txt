@@ -36,8 +36,7 @@ opencv-python-headless==4.10.0.84
 pillow==11.0.0
 
 # ---------- audio: speech-to-text ----------
-# Pulls ctranslate2 (int8 CPU inference) and av (decoding).
-faster-whisper==1.1.0
+# Uses transformers Whisper ASR pipeline + system ffmpeg.
 
 # ---------- http clients ----------
 requests==2.32.3

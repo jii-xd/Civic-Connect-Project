@@ -71,15 +71,15 @@ class Settings(BaseSettings):
     clip_model: str = "ViT-B-32"
     clip_pretrained: str = "laion2b_s34b_b79k"
 
-    # faster-whisper size or a local/HF path: tiny | base | small | medium ...
-    whisper_model: str = "base"
-    whisper_compute_type: str = "int8"  # int8 is the CPU-friendly choice
+    # OpenAI Whisper via HuggingFace transformers ASR pipeline (free, open-source, multilingual).
+    whisper_model: str = "openai/whisper-small"
+    whisper_compute_type: str = "int8"
     whisper_device: str = "cpu"
     whisper_beam_size: int = 1
     whisper_vad_filter: bool = True
 
-    # Zero-shot classification (NLI). distilbert-mnli is the small default.
-    zeroshot_model: str = "typeform/distilbert-base-uncased-mnli"
+    # Zero-shot classification (NLI). bart-large-mnli gives strong accuracy across civic categories.
+    zeroshot_model: str = "facebook/bart-large-mnli"
     zeroshot_hypothesis_template: str = "This civic complaint is about {}."
     # False -> softmax across candidate labels (scores sum to 1, good for
     # picking a single category). True -> independent per-label probabilities.

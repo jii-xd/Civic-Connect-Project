@@ -126,7 +126,7 @@ class ModelRegistry:
         if key == "image":
             return f"{s.clip_model}/{s.clip_pretrained}"
         if key == "transcribe":
-            return f"faster-whisper-{s.whisper_model}"
+            return s.whisper_model
         if key == "classify":
             return s.zeroshot_model
         raise KeyError(key)
@@ -313,27 +313,18 @@ class ModelRegistry:
         return encoder
 
     def _load_transcribe(self) -> Any:
-        from faster_whisper import WhisperModel
+        self._configure_torch()
+        from transformers import pipeline
 
         s = self._settings
-        kwargs: Dict[str, Any] = {
-            "device": s.whisper_device,
-            "compute_type": s.whisper_compute_type,
-            "cpu_threads": max(1, int(s.omp_num_threads)),
-            "num_workers": 1,
-        }
-        download_root = s.hf_cache_subdir("faster-whisper")
-        if download_root:
-            kwargs["download_root"] = download_root
-
-        model = WhisperModel(s.whisper_model, **kwargs)
-        LOGGER.info(
-            "faster-whisper ready: model=%s compute_type=%s cpu_threads=%s",
-            s.whisper_model,
-            s.whisper_compute_type,
-            kwargs["cpu_threads"],
+        asr = pipeline(
+            "automatic-speech-recognition",
+            model=s.whisper_model,
+            chunk_length_s=30,
+            device=-1,  # CPU
         )
-        return model
+        LOGGER.info("Whisper ASR ready: model=%s", s.whisper_model)
+        return asr
 
     def _load_classify(self) -> Any:
         self._configure_torch()

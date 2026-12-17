@@ -1,19 +1,21 @@
 """
-POST /transcribe - speech-to-text with faster-whisper (CTranslate2, int8 on CPU).
+POST /transcribe - speech-to-text with OpenAI Whisper via HuggingFace transformers.
 
-faster-whisper needs a real file path (it decodes with ffmpeg/av), so the upload is
-streamed to a temp file, transcribed, and the temp file is removed in a `finally`
-block - even if transcription raises.
+Decodes uploaded audio (wav, webm, ogg, mp3, m4a, ...) to 16 kHz mono float32 PCM
+using ffmpeg, runs the cached Whisper ASR pipeline, and cleans up the temp file
+in a `finally` block.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import subprocess
 import tempfile
 import time
 from typing import Optional, Tuple
 
+import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
@@ -81,29 +83,64 @@ def _safe_unlink(path: Optional[str]) -> None:
         LOGGER.warning("Could not delete temp file %s: %s", path, exc)
 
 
+_SAMPLE_RATE = 16000
+
+
+def _decode_audio_ffmpeg(path: str) -> Tuple[np.ndarray, float]:
+    """Decode any audio container into 16 kHz mono float32 samples via ffmpeg."""
+    cmd = [
+        "ffmpeg",
+        "-nostdin",
+        "-threads",
+        "0",
+        "-i",
+        path,
+        "-f",
+        "f32le",
+        "-ac",
+        "1",
+        "-acodec",
+        "pcm_f32le",
+        "-ar",
+        str(_SAMPLE_RATE),
+        "-",
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, check=True)
+    except FileNotFoundError as exc:
+        raise RuntimeError("ffmpeg binary is not installed or not on PATH") from exc
+    except subprocess.CalledProcessError as exc:
+        stderr = (exc.stderr or b"").decode("utf-8", errors="ignore").strip()
+        raise ValueError(f"Could not decode audio: {stderr[-300:] or 'invalid media'}") from exc
+
+    audio = np.frombuffer(proc.stdout, dtype=np.float32)
+    duration = float(len(audio)) / float(_SAMPLE_RATE)
+    return audio, duration
+
+
 def _run_transcription(path: str, language: Optional[str]) -> Tuple[str, str, float]:
     """Blocking transcription. Returns (text, language, duration_sec)."""
+    audio, duration = _decode_audio_ffmpeg(path)
+    if len(audio) == 0:
+        return "", language or "unknown", 0.0
+
     registry = get_registry()
-    model = registry.get("transcribe")  # may raise ModelLoadError
-    settings = registry.settings
+    asr = registry.get("transcribe")  # may raise ModelLoadError
 
-    # CTranslate2 handles its own intra-op threading; serialize calls so two
-    # uploads cannot thrash the CPU (and to stay safe across ct2 versions).
+    generate_kwargs = {"task": "transcribe"}
+    if language:
+        generate_kwargs["language"] = language
+
+    # transformers pipelines are not documented as thread-safe; serialize calls.
     with registry.inference_lock("transcribe"):
-        segments, info = model.transcribe(
-            path,
-            beam_size=max(1, int(settings.whisper_beam_size)),
-            vad_filter=settings.whisper_vad_filter,
-            language=language,
-            condition_on_previous_text=False,
+        result = asr(
+            {"raw": audio, "sampling_rate": _SAMPLE_RATE},
+            generate_kwargs=generate_kwargs,
         )
-        # `segments` is a generator - consuming it is what actually decodes.
-        parts = [segment.text for segment in segments]
 
-    text = "".join(parts).strip()
-    detected = getattr(info, "language", None) or "unknown"
-    duration = float(getattr(info, "duration", 0.0) or 0.0)
-    return text, str(detected), duration
+    text = (result.get("text") if isinstance(result, dict) else str(result)).strip()
+    detected = language or "auto"
+    return text, detected, duration
 
 
 @router.post(
@@ -149,6 +186,11 @@ async def transcribe(
             text, detected_language, duration_sec = await run_in_threadpool(
                 _run_transcription, temp_path, forced_language
             )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
         except ModelLoadError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
